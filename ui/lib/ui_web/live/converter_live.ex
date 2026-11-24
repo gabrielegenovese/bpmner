@@ -8,6 +8,10 @@ defmodule UiWeb.ConverterLive do
 
   @default_max_states 200_000
   @default_timeout 15
+  @min_max_states 1_000
+  @max_max_states 5_000_000
+  @min_timeout 1
+  @max_timeout 300
 
   @impl true
   # The initial marking is always part of the exports, so it is not exposed as
@@ -21,6 +25,7 @@ defmodule UiWeb.ConverterLive do
      |> assign(:active_tab, "graph")
      |> assign(:loading, false)
      |> assign(:toast, nil)
+     |> assign(:copy_notice, nil)
      |> assign(:examples, Ui.Examples.all())
      |> assign(:selected_example, nil)
      |> assign(:rankdir_lr, false)
@@ -34,6 +39,7 @@ defmodule UiWeb.ConverterLive do
        Application.get_env(:ui, :analysis_max_states, @default_max_states)
      )
      |> assign(:analysis_timeout, Application.get_env(:ui, :analysis_timeout, @default_timeout))
+     |> assign(:limits_revision, 0)
      |> allow_upload(:bpmn, accept: :any, max_entries: 1)}
   end
 
@@ -75,6 +81,8 @@ defmodule UiWeb.ConverterLive do
           </button>
         </div>
       </div>
+
+      <div phx-hook="Clipboard" id="clipboard-hook" class="hidden" aria-hidden="true"></div>
 
       <header class="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -162,6 +170,7 @@ defmodule UiWeb.ConverterLive do
         active_tab={@active_tab}
         loading={@loading}
         rankdir_lr={@rankdir_lr}
+        copy_notice={@copy_notice}
       />
 
       <.analysis_panel
@@ -169,6 +178,9 @@ defmodule UiWeb.ConverterLive do
         loading={@analysis_loading}
         error={@analysis_error}
         sift_path={@sift_path}
+        max_states={@analysis_max_states}
+        timeout={@analysis_timeout}
+        limits_revision={@limits_revision}
       />
     </div>
     """
@@ -219,6 +231,66 @@ defmodule UiWeb.ConverterLive do
     socket = assign(socket, :auto_analyze, auto_analyze)
 
     if auto_analyze and socket.assigns.bpmn_xml do
+      {:noreply, start_analysis(socket)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("copy_source", %{"kind" => kind}, socket) do
+    kind = String.downcase(kind)
+
+    content =
+      case kind do
+        "dot" -> socket.assigns.dot
+        "pnml" -> socket.assigns.pnml
+        _ -> nil
+      end
+
+    if is_binary(content) do
+      {:noreply, push_event(socket, "copy_to_clipboard", %{text: content, kind: kind})}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("copy_feedback", %{"kind" => kind, "ok" => ok}, socket) do
+    label = String.upcase(kind)
+    notice = if ok, do: "#{label} copied", else: "Could not copy #{label}"
+    Process.send_after(self(), :clear_copy_notice, 2_500)
+    {:noreply, assign(socket, :copy_notice, notice)}
+  end
+
+  def handle_event("update_analysis_limits", params, socket) do
+    {max_states, reset_states?} =
+      normalize_limit(
+        params["max_states"],
+        socket.assigns.analysis_max_states,
+        @min_max_states,
+        @max_max_states
+      )
+
+    {timeout, reset_timeout?} =
+      normalize_limit(
+        params["timeout"],
+        socket.assigns.analysis_timeout,
+        @min_timeout,
+        @max_timeout
+      )
+
+    socket =
+      socket
+      |> assign(:analysis_max_states, max_states)
+      |> assign(:analysis_timeout, timeout)
+
+    socket =
+      if reset_states? or reset_timeout? do
+        update(socket, :limits_revision, &(&1 + 1))
+      else
+        socket
+      end
+
+    if socket.assigns.auto_analyze and socket.assigns.bpmn_xml do
       {:noreply, start_analysis(socket)}
     else
       {:noreply, socket}
@@ -297,6 +369,10 @@ defmodule UiWeb.ConverterLive do
 
   def handle_info(:clear_toast, socket) do
     {:noreply, assign(socket, :toast, nil)}
+  end
+
+  def handle_info(:clear_copy_notice, socket) do
+    {:noreply, assign(socket, :copy_notice, nil)}
   end
 
   defp convert(socket, xml, source \\ "upload") do
@@ -385,6 +461,21 @@ defmodule UiWeb.ConverterLive do
     Process.send_after(self(), :clear_toast, 10_000)
     assign(socket, :toast, message)
   end
+
+  defp normalize_limit(raw, current, lower, upper) when is_binary(raw) do
+    trimmed = String.trim(raw)
+
+    case Integer.parse(trimmed) do
+      {value, ""} ->
+        normalized = value |> max(lower) |> min(upper)
+        {normalized, trimmed != Integer.to_string(normalized)}
+
+      _ ->
+        {current, true}
+    end
+  end
+
+  defp normalize_limit(_raw, current, _lower, _upper), do: {current, true}
 
   defp selected_description(examples, id) do
     case Enum.find(examples, &(&1.id == id)) do

@@ -7,9 +7,9 @@
       diagram also works without internet access.
 - [ ] Add UI tests covering example loading, encoding, downloads and analysis
       states.
-- [ ] Show the analysis limits (max states, timeout) and let advanced users
+- [x] Show the analysis limits (max states, timeout) and let advanced users
       change them from the UI.
-- [ ] Add copy-to-clipboard buttons for the PNML and DOT sources.
+- [x] Add copy-to-clipboard buttons for the PNML and DOT sources.
 
 ## Infrastructure
 

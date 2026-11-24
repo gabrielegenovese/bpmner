@@ -15,14 +15,16 @@ AND, XOR and OR gateways.
 - Parse BPMN choreography models and report precise, actionable errors.
 - Encode choreographies into Petri nets with Dead Path Elimination.
 - Include the **initial marking** in PNML and DOT exports by default.
-- Export PNML and Graphviz DOT, with optional left-to-right DOT layout.
+- Export PNML and Graphviz DOT, with optional left-to-right DOT layout and
+  copy-to-clipboard buttons for both sources.
 - Detect BPMN collaborations and reject them with a dedicated error instead of
   silently producing an incorrect net.
 - Check the encoded net with [TINA](https://projects.laas.fr/tina/)'s `sift`
   state-space explorer: **safety** (`L.safe`) and **deadlock-freedom**, allowing
   the intended final marking.
 - Phoenix web interface with BPMN and Petri net visualization, bundled examples,
-  live encoding options and automatic analysis.
+  live encoding options and automatic analysis, with adjustable state-space and
+  timeout limits.
 - Self-contained Docker image (amd64/arm64) with TINA already installed.
 
 ## Project structure

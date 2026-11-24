@@ -34,12 +34,15 @@ panel shows an explanatory warning.
 
 - Upload a `.bpmn` choreography or load one of the bundled examples.
 - View the BPMN diagram and the generated Petri net graph.
-- Download PNML and DOT exports, always including the initial marking.
+- Download or copy to the clipboard the PNML and DOT exports, always including
+  the initial marking.
 - Switch the DOT layout between vertical and horizontal.
 - Toggle the visualizers to full screen.
 - Automatically check the encoded net with TINA's `sift`:
   - safety (`L.safe`);
   - deadlock-freedom, accepting the intended final marking.
+- Adjust the analysis limits (max states and timeout) from the UI; changes
+  re-run the analysis when auto-analyze is enabled.
 
 The network request does not block the LiveView: analysis runs in a separate
 task and its result is sent back to the process.

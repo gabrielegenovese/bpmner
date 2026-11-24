@@ -60,6 +60,7 @@ defmodule UiWeb.ConverterComponents do
   attr(:active_tab, :string, default: "graph")
   attr(:loading, :boolean, default: false)
   attr(:rankdir_lr, :boolean, default: false)
+  attr(:copy_notice, :string, default: nil)
 
   def converter(assigns) do
     ~H"""
@@ -100,7 +101,13 @@ defmodule UiWeb.ConverterComponents do
               </div>
 
               <.download_link :if={@dot} content={@dot} filename="output.dot" label="DOT" />
+              <.copy_button :if={@dot} content={@dot} kind="DOT" />
               <.download_link :if={@pnml} content={@pnml} filename="output.pnml" label="PNML" />
+              <.copy_button :if={@pnml} content={@pnml} kind="PNML" />
+
+              <span :if={@copy_notice} class="badge badge-success badge-sm">
+                {@copy_notice}
+              </span>
 
               <button
                 type="button"
@@ -440,6 +447,34 @@ defmodule UiWeb.ConverterComponents do
     """
   end
 
+  attr(:content, :string, required: true)
+  attr(:kind, :string, required: true)
+
+  defp copy_button(assigns) do
+    ~H"""
+    <button
+      type="button"
+      phx-click="copy_source"
+      phx-value-kind={@kind}
+      class="btn btn-ghost btn-xs btn-circle text-base-content/55 hover:bg-primary/5 hover:text-primary"
+      title={"Copy #{@kind} source"}
+      aria-label={"Copy #{@kind} source"}
+    >
+      <svg
+        class="h-3.5 w-3.5 fill-none stroke-current"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M15 5H6a2 2 0 00-2 2v9" />
+      </svg>
+    </button>
+    """
+  end
+
   attr(:id, :string, required: true)
   attr(:content, :string, required: true)
 
@@ -456,6 +491,9 @@ defmodule UiWeb.ConverterComponents do
   attr(:loading, :boolean, default: false)
   attr(:error, :string, default: nil)
   attr(:sift_path, :string, default: "sift")
+  attr(:max_states, :integer, required: true)
+  attr(:timeout, :integer, required: true)
+  attr(:limits_revision, :integer, default: 0)
 
   def analysis_panel(assigns) do
     ~H"""
@@ -513,6 +551,49 @@ defmodule UiWeb.ConverterComponents do
             <pre class="mt-2 max-h-56 overflow-auto rounded bg-base-100 p-2 text-[11px] whitespace-pre-wrap">{analysis_log(@analysis)}</pre>
           </details>
       <% end %>
+
+      <details class="border-t border-base-300/70 pt-2 text-xs">
+        <summary class="cursor-pointer text-base-content/60">
+          Limits: {format_number(@max_states)} states · {@timeout}s
+          <span class="text-base-content/40">(advanced)</span>
+        </summary>
+
+        <form
+          id={"analysis-limits-#{@limits_revision}"}
+          phx-change="update_analysis_limits"
+          class="mt-2 flex flex-wrap items-end gap-2"
+        >
+          <label class="flex flex-col gap-1 text-base-content/70">
+            <span>Max states</span>
+            <input
+              type="number"
+              name="max_states"
+              value={@max_states}
+              min="1000"
+              max="5000000"
+              step="1000"
+              class="input input-bordered input-xs w-32"
+            />
+          </label>
+
+          <label class="flex flex-col gap-1 text-base-content/70">
+            <span>Timeout (s)</span>
+            <input
+              type="number"
+              name="timeout"
+              value={@timeout}
+              min="1"
+              max="300"
+              step="1"
+              class="input input-bordered input-xs w-20"
+            />
+          </label>
+
+          <span class="pb-1 text-base-content/50">
+            Changes re-run the analysis when auto-analyze is on; otherwise they apply to the next run.
+          </span>
+        </form>
+      </details>
     </div>
     """
   end
@@ -550,6 +631,10 @@ defmodule UiWeb.ConverterComponents do
   defp property_class("holds"), do: "border-success/30 bg-success/5"
   defp property_class("violated"), do: "border-error/30 bg-error/5"
   defp property_class(_), do: "border-warning/30 bg-warning/5"
+
+  defp format_number(value) do
+    Regex.replace(~r/(\d)(?=(\d{3})+$)/, Integer.to_string(value), "\\1,")
+  end
 
   defp analysis_log(analysis) do
     [analysis["safety"], analysis["deadlock"]]
